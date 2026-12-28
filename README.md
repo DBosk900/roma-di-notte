@@ -4,6 +4,8 @@ Gioco di guida 3D in una Roma stilizzata: guida libera o turni da tassista, svol
 
 ## Installarlo
 
+Chi apre l'indirizzo dal telefono vede una guida con i passaggi per installarlo. In breve:
+
 - iPhone: apri l'indirizzo in Safari, tocca Condividi, poi Aggiungi alla schermata Home.
 - Android: apri l'indirizzo in Chrome, apri il menu, poi Installa app.
 
