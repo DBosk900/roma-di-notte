@@ -28,6 +28,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .pedal.on{background:var(--ink);color:var(--dark)}
 #turns{margin-bottom:10px;align-items:stretch}#turns button{flex:1 1 0;min-height:56px;padding:6px 10px;line-height:1.15;font-size:17px}#turns .fast{border-color:var(--gold);color:var(--gold)}#turns button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--dark)}
 #steer{margin-bottom:10px}#steer .pedal{height:64px;font-size:26px}
+.stack{display:grid;gap:8px}#horn{touch-action:none;width:88px;padding:0;font-size:15px}#horn.on{background:var(--ink);color:var(--dark)}
 #speed{text-align:center;text-shadow:0 1px 10px #000}
 #speed b{display:block;font-weight:600;font-size:52px;line-height:.95;font-variant-numeric:tabular-nums}
 #job{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 12px;flex:0 1 250px;font-variant-numeric:tabular-nums}
@@ -74,7 +75,7 @@ fieldset{border:0;padding:0;margin:12px 0 0}legend{padding:0;margin-bottom:6px;f
   <div>
     <div id="turns" class="row" hidden><button id="tl" aria-pressed="false"></button><button id="tr" aria-pressed="false"></button></div>
     <div id="steer" class="row" hidden><button id="lt" class="pedal" aria-label="Sterza a sinistra">◀</button><button id="rt" class="pedal" aria-label="Sterza a destra">▶</button></div>
-    <div class="row"><button id="brake" class="pedal">Freno</button><div id="speed"><b id="kmh">0</b>km/h</div><button id="turbo" class="pedal">Turbo</button></div>
+    <div class="row"><button id="brake" class="pedal">Freno</button><div id="speed"><b id="kmh">0</b>km/h</div><div class="stack"><button id="horn">Clacson</button><button id="turbo" class="pedal">Turbo</button></div></div>
     <p id="credit">Auto: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Car Concept</a> © 2024 Darmstadt Graphics Group, CC BY 4.0, semplificata</p>
   </div>
 </div>

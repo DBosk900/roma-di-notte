@@ -11,7 +11,7 @@ Chi apre l'indirizzo dal telefono vede una guida con i passaggi per installarlo.
 
 ## File
 
-- `index.html` schermate e comandi, `scene.js` scena, traffico e guida, `shaders.js` luci e materiali, `game.js` turni e corse, `map.js` strade e semafori, `streets.js` vie laterali, `rome.js` monumenti, `vehicles.js` veicoli, `interior.js` abitacolo, `car.js` modello della sportiva.
+- `index.html` schermate e comandi, `scene.js` scena, traffico e guida, `shaders.js` luci e materiali, `game.js` turni e corse, `map.js` strade e semafori, `streets.js` vie laterali, `rome.js` monumenti, `vehicles.js` veicoli, `interior.js` abitacolo, `audio.js` suoni sintetizzati, `car.js` modello della sportiva.
 - `crea_app.py` rigenera `docs/`, la versione installabile.
 
 ## Licenze di terzi

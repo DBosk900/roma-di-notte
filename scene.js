@@ -10,6 +10,7 @@ import {KINDS,taxiSign} from './vehicles.js';
 import * as R from './rome.js';
 import {cabin} from './interior.js';
 import {themes} from './streets.js';
+import {createAudio,revs} from './audio.js';
 import {L,RIVER,TUNNEL,SIGHTS,CROSS,LIGHTS,STOPS,D,MID,SIDE,LAND,leads,other,themeOf,sideSignal,mod,phase,lag,signal,inCross,within,open,curvature,bend} from './map.js';
 import {PLACES,createGame} from './game.js';
 
@@ -201,9 +202,9 @@ const walkers=[];
   const sm=mat(G.SOLID,{defines:{GLOW:1,SIGNAL:1},side:T.DoubleSide}),A3={aPos:3,aSize:3,aCol:3,aSig:1};add(inst(merge(post),rows,A3),sm);
   // Lights that face the side streets
   for(const d of[1,-1])add(inst(merge(post).rotateY(-d*Math.PI/2),CROSS.flatMap(c=>[0,d*D].map(e=>[e-d*10.6,0,c-SIDE+d*6.4,1,1,1,...C,1e4])),A3),sm);
-  // Six people who use the nearest crossing on red
+  // Two groups of six people who use the next crossings on red
   const blank=(n,cs)=>Array.from({length:n},(_,i)=>[0,-9,0,1,1,1,...cs[i%cs.length],0,i]),t=()=>mat(G.SOLID,{defines:{GLOW:1,WALK:1,TURN:1},side:T.DoubleSide});
-  for(const[geo,cs]of[[body,COATS],[brolly,BR]]){const g=inst(merge(geo),blank(6,cs),A);add(g,t());walkers.push(g)}
+  for(const[geo,cs]of[[body,COATS],[brolly,BR]]){const g=inst(merge(geo),blank(12,cs),A);add(g,t());walkers.push(g)}
 }
 
 // ---- Umbrella pines around the sights
@@ -259,7 +260,7 @@ addEventListener('resize',resize);resize();
 const st={mode:'road',lat:1.75,th:0,cam:0,dir:0,c:0,turn:0,over:0,dw:0,jump:'',x:1.75,want:1.75,v:14,s:0,yaw:0,shake:0,view:0,turbo:false,brake:false,rain:1,left:false,right:false,time:0,slip:0,splash:0,flash:0,bolt:6,hitAge:9,wet:false,calmHit:0};
 const VIEWS=['dietro','bassa','cofano','interno'];
 const cfg={car:'sport',hour:'notte',sky:'pioggia',steer:'dito',paint:'rosso',audio:'no',quality:'auto'};
-try{const c=JSON.parse(localStorage.getItem('roma')||'{}');for(const k in cfg)if(typeof c[k]==='string'&&k!=='audio')cfg[k]=c[k]}catch{}
+try{const c=JSON.parse(localStorage.getItem('roma')||'{}');for(const k in cfg)if(typeof c[k]==='string')cfg[k]=c[k]}catch{}
 let best=0;try{best=+localStorage.getItem('roma-record')||0}catch{}
 // Vehicles to drive: name, total earnings that unlock it, top and cruising speed, acceleration, camera distance and
 // height, eye height in the cabin, height of the taxi sign (0: none needed).
@@ -316,8 +317,8 @@ const game=createGame(say,(why,money,trips)=>{
   const was=rank();total+=money;try{localStorage.setItem('roma-totale',total)}catch{}garage();const up=rank()>was,rec=money>best;if(rec){best=money;try{localStorage.setItem('roma-record',best)}catch{}}
   $('why').textContent=why;$('sum').textContent=money+' €';$('rec').textContent=(trips===1?'1 corsa completata. ':trips+' corse completate. ')+(rec?'Nuovo record!':'Record: '+best+' €');
   $('lvl').textContent=(up?`Hai sbloccato: ${Object.values(GARAGE)[rank()].name}! `:'')+progress();$('bar2').style.width=(()=>{const n=rank();return STEPS[n+1]?(total-STEPS[n])/(STEPS[n+1]-STEPS[n])*100:100})()+'%';release();$('end').hidden=false;$('job').hidden=true;$('job').parentNode.classList.remove('work');$('start').hidden=false;$('again').focus();
-});
-const release=()=>{for(const k of['left','right','turbo','brake'])st[k]=false;document.querySelectorAll('.pedal.on').forEach(b=>b.classList.remove('on'))};
+},k=>play(k));
+const release=()=>{horn(false);for(const k of['left','right','turbo','brake'])st[k]=false;document.querySelectorAll('.pedal.on').forEach(b=>b.classList.remove('on'))};
 const paused=()=>!$('opts').hidden||!$('end').hidden;
 const shift=()=>{game.bonus=1+rank()*.1;repair();$('end').hidden=true;$('start').hidden=true;$('job').hidden=false;$('job').parentNode.classList.add('work');$('hint').style.opacity=0;game.start(mod(-st.s,L))};
 {
@@ -328,6 +329,8 @@ const shift=()=>{game.bonus=1+rank()*.1;repair();$('end').hidden=true;$('start')
   for(const[bid,k]of[['turbo','turbo'],['brake','brake'],['lt','left'],['rt','right']]){const b=$(bid),set=on=>{st[k]=on;b.classList.toggle('on',on);if(on&&k!=='turbo'&&k!=='brake')$('hint').style.opacity=0};
     b.addEventListener('pointerdown',e=>{set(true);try{b.setPointerCapture(e.pointerId)}catch{}});for(const n of['pointerup','pointercancel','lostpointercapture','blur'])b.addEventListener(n,()=>set(false));
     b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')set(true)});b.addEventListener('keyup',()=>set(false))}
+  {const b=$('horn');b.addEventListener('pointerdown',e=>{horn(true);try{b.setPointerCapture(e.pointerId)}catch{}});for(const n of['pointerup','pointercancel','lostpointercapture','blur'])b.addEventListener(n,()=>horn(false));b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')horn(true)});b.addEventListener('keyup',()=>horn(false))}
+  addEventListener('keydown',e=>{if(e.key==='h'&&!paused())horn(true)});addEventListener('keyup',e=>{if(e.key==='h')horn(false)});
   $('tl').onclick=()=>{if(reach())ask(-1)};$('tr').onclick=()=>{if(reach())ask(1)};
   const keys={ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowUp:'turbo',w:'turbo',ArrowDown:'brake',s:'brake'};
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('opts').hidden){$('close').click();return}if((e.key==='q'||e.key==='e')&&!paused()&&!e.repeat&&reach()){ask(e.key==='q'?-1:1);return}const k=keys[e.key];if(k&&!paused()){st[k]=true;$('hint').style.opacity=0;e.preventDefault()}});
@@ -342,27 +345,40 @@ const shift=()=>{game.bonus=1+rank()*.1;repair();$('end').hidden=true;$('start')
   $('start').onclick=$('again').onclick=shift;$('free').onclick=()=>{$('end').hidden=true};
 }
 
-// ---- Sound, all synthesised: engine, tyres, rain, splashes, knocks, thunder
+// ---- Sound: see audio.js. It starts from a touch, as phones require.
 let snd=null;
 async function sound(on){
-  try{
-    if(on&&!snd){
-      const A=new AudioContext(),out=A.createGain();out.gain.value=0;out.connect(A.destination);
-      const buf=A.createBuffer(1,A.sampleRate*3,A.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-      const hiss=(type,f)=>{const s=A.createBufferSource(),b=A.createBiquadFilter(),g=A.createGain();s.buffer=buf;s.loop=true;b.type=type;b.frequency.value=f;g.gain.value=0;s.connect(b).connect(g).connect(out);s.start();return g};
-      const lp=A.createBiquadFilter(),eg=A.createGain();lp.type='lowpass';lp.frequency.value=300;eg.gain.value=.16;lp.connect(eg).connect(out);
-      const osc=[1,.5,1.505].map((k,i)=>{const o=A.createOscillator();o.type=i?'sawtooth':'triangle';o.connect(lp);o.start();return[o,k]});
-      const echo=A.createDelay(.5),back=A.createGain(),send=A.createGain();echo.delayTime.value=.09;back.gain.value=.45;send.gain.value=0;eg.connect(send).connect(echo).connect(back).connect(echo);echo.connect(out);
-      snd={A,out,osc,lp,buf,send,rain:hiss('highpass',2600),tyre:hiss('bandpass',900),skid:hiss('bandpass',1700),on:false};
-    }
-    if(!snd)return;snd.on=on;if(on)await snd.A.resume();snd.out.gain.setTargetAtTime(on?.5:0,snd.A.currentTime,.1);
-  }catch{cfg.audio='no';apply('audio')}
+  try{if(on){snd??=createAudio();await snd.start()}else snd?.stop()}catch{cfg.audio='no';apply('audio')}
 }
-function burst(type,freq,time,gain){ // one filtered noise hit
-  if(!snd?.on)return;const A=snd.A,s=A.createBufferSource(),b=A.createBiquadFilter(),g=A.createGain(),n=A.currentTime;
-  s.buffer=snd.buf;b.type=type;b.frequency.setValueAtTime(freq,n);b.frequency.exponentialRampToValueAtTime(freq*.35,n+time);g.gain.setValueAtTime(gain,n);g.gain.exponentialRampToValueAtTime(.001,n+time);s.connect(b).connect(g).connect(snd.out);s.start(n,Math.random());s.stop(n+time);
-}
+const play=(k,...a)=>snd?.on&&snd[k](...a);
 document.addEventListener('visibilitychange',()=>{if(snd)document.hidden?snd.A.suspend():snd.on&&snd.A.resume()});
+for(const n of['pointerup','keydown'])addEventListener(n,()=>{if(cfg.audio==='si'&&(!snd||!snd.on||snd.A.state!=='running'))sound(true)});
+// The horn: whoever is in front moves over if there is room.
+function horn(on){
+  if(on===!!st.horn)return;st.horn=on;$('horn').classList.toggle('on',on);snd?.horn(on,st.own);
+  if(on&&st.mode==='road'){const c=cars.filter(c=>c.v0>0&&c.z<0&&c.z>-34&&Math.abs(c.x-st.x)<1.6).sort((a,b)=>b.z-a.z)[0];if(c&&c.tx===c.x&&c.kind!=='bus'&&c.kind!=='rider'){c.asks=true;c.cool=-1}}
+}
+const drv={},spots={};
+function hear(dt,V,dry){ // everything the sound module needs to know about this moment
+  const load=st.brake?0:clamp(.35+(st.v-(st.v1??st.v))/Math.max(dt,.001)/5,0,1);st.load=lerp(st.load??.4,load,ease(8,dt));st.v1=st.v;
+  st.revs=revs(st.own,st.v,GARAGE[st.own].top,st.load>.5,drv);drv.shift=Math.max((drv.shift||0)-dt,0);
+  // Another driver who has been stuck behind for a while complains.
+  const back=st.mode==='road'&&st.v<1.5&&!paused()&&!LIGHTS.some(l=>signal(l,st.time)&&Math.abs(wrap(l+st.s))<45)&&cars.find(c=>c.v0>0&&c.z>0&&c.z<16&&Math.abs(c.x-st.x)<1.6);
+  st.stuck=back?(st.stuck||0)+dt:0;if(st.stuck>5){st.stuck=1;play('honk',back.kind,.1,.9,true)}
+  if(!snd?.on)return;
+  if(st.own==='bus'||st.own==='van'){if(st.v>4)drv.air=true;else if(drv.air&&st.v<.3&&st.brake){drv.air=false;play('air')}}
+  const blink=st.turn||st.mode==='turn'?Math.floor(st.time*3):-1;if(blink!==drv.blink){drv.blink=blink;if(blink>=0)play('tick',blink%2)}
+  const cabin=st.view===3&&st.own!=='rider',sweep=Math.floor(st.time);if(sweep!==drv.sweep){drv.sweep=sweep;if(cabin&&!dry&&st.rain>.2&&!paused())play('wipe',st.rain)}
+  // Which of the lively places is near, and on which side
+  for(const k in spots)delete spots[k];
+  if(st.mode!=='road'||Math.abs(wrap(st.c-SIDE+st.s))<40){
+    const s=st.x<0?-1:1,t=themeOf(st.c,s),lat=mod(-st.s,L)-(st.c-SIDE);
+    for(const[k,a,z,near,only]of[[0,49,6,9],[0,67,-6,8],[2,48,-6.5,9],[3,45,6,11],[4,50,-6,12,1]])if(k===t&&!(only&&st.rain>.3)){
+      const dx=s*a-st.x,dz=s*z-(lat>99||lat<-99?0:lat),d=Math.hypot(dx,dz),g=.62/(1+(d/near)**2),p=(dx*Math.cos(st.th)-dz*Math.sin(st.th))/(d+3);if(!spots[k]||spots[k].g<g)spots[k]={g,p}}
+  }
+  const w=mod(-st.s,L);let busy=0;for(const c of cars)busy+=Math.max(1-Math.abs(c.z)/60,0)*.35;
+  snd.frame({kind:st.own,revs:st.revs,load:st.load,shift:drv.shift>0,v:st.v,cabin,tunnel:dry&&st.mode==='road',street:st.mode==='side',rain:st.rain,slip:st.slip,traffic:Math.min(busy,1),river:clamp(1-Math.max(RIVER[0]-w,w-RIVER[1],0)/45,0,1)*(st.mode==='road'?1:.3),spots,still:paused()});
+}
 
 // ---- Simulation
 const lerp=(a,b,k)=>a+(b-a)*k,ease=(r,dt)=>1-Math.exp(-r*dt),clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),wrap=(d)=>mod(d+L/2,L)-L/2;
@@ -372,20 +388,33 @@ function puddle(x,w){
   const at=(k,ch)=>NOISE[(Math.floor(mod(w/k,1)*256)*256+Math.floor(mod(x/k,1)*256))*4+ch]/255;
   return !within(here,TUNNEL)&&at(64,0)*.62+at(8,1)*.38-(1-st.rain)*.045>.56;
 }
+// While turning, the player's real outline decides: two boxes touch unless some side keeps them apart.
+// (x, z): centre of the other vehicle, hx, hz: its half sizes along the axes.
+function touching(x,z,hx,hz){
+  if(st.mode!=='turn')return true;
+  const s=Math.sin(st.th),c=Math.cos(st.th),dx=x-st.x,w=st.hw-.05,l=st.hl-.05;
+  return Math.abs(dx)<hx+w*Math.abs(c)+l*Math.abs(s)&&Math.abs(z)<hz+w*Math.abs(s)+l*Math.abs(c)&&
+    Math.abs(dx*c-z*s)<w+hx*Math.abs(c)+hz*Math.abs(s)&&Math.abs(dx*s+z*c)<l+hx*Math.abs(s)+hz*Math.abs(c);
+}
 function knock(x,z,force){
   st.shake=Math.min(st.shake+force*.03,1);
   if(force>4&&st.hitAge>.7){
     // The blow leaves a dent where it landed: near an old one it deepens it, otherwise it takes the shallowest place.
     const a=st.th+st.yaw,c=Math.cos(a),s=Math.sin(a),px=x-st.x,lx=clamp(-(px*c-z*s),-st.hw,st.hw),lz=clamp(-(px*s+z*c),-st.hl,st.hl),D5=uDent.value,deep=clamp(force/16,.2,.8)*.26;
-    const d=D5.find(d=>d.z&&Math.hypot(d.x-lx,d.y-lz)<.5)||D5.reduce((p,q)=>q.z<p.z?q:p);d.set(lx,lz,Math.min(d.z&&Math.hypot(d.x-lx,d.y-lz)<.5?d.z+deep*.5:deep,.24),0);st.hitAge=0;U.uHit.value.set(x,z,0,0);burst('lowpass',700,.35,clamp(force/14,.3,1.3));game.event('hit')}
+    const d=D5.find(d=>d.z&&Math.hypot(d.x-lx,d.y-lz)<.5)||D5.reduce((p,q)=>q.z<p.z?q:p);d.set(lx,lz,Math.min(d.z&&Math.hypot(d.x-lx,d.y-lz)<.5?d.z+deep*.5:deep,.24),0);st.hitAge=0;U.uHit.value.set(x,z,0,0);play('knock',clamp(force/14,.3,1.2));game.event('hit')}
+}
+// Vehicles come back far ahead, but not so close to a stop line that they could not stop at it.
+function clearOf(z,hl,up){
+  for(let n=0;n<4;n++){const l=LIGHTS.find(l=>{const d=(up?wrap(z-st.s-l-4.6):wrap(l-(CROSS.includes(l)?SIDE+8.4:4.6)-z+st.s))-hl;return d>-3&&d<34});if(l===undefined)break;z-=38}
+  return z;
 }
 function traffic(dt){
-  const w0=-st.s-st.dw,vz=-st.dw/Math.max(dt,.001),sin=Math.sin(st.th)**2,wide=lerp(st.hw,st.hl,sin),long=lerp(st.hl,st.hw,sin); // vehicles have not moved yet this step, the road has
+  const w0=-st.s-st.dw,vz=-st.dw/Math.max(dt,.001),sin=Math.abs(Math.sin(st.th)),cos=Math.abs(Math.cos(st.th)),wide=st.hw*cos+st.hl*sin,long=st.hl*cos+st.hw*sin; // vehicles have not moved yet this step, the road has
   // Traffic that can still stop gives way to the player turning left or coming out of a side street.
   const room=reach();let give=0;
   if(st.mode==='road'){if(st.turn<0&&room<42){give=st.next;st.give='left'}}
   else if(st.mode==='turn'){give=st.arc.out&&st.arc.t>0?0:st.c;st.give=st.arc.out?'left':'all'}
-  else if(st.dir*st.x>-42&&st.dir*st.x<8&&st.v>1){give=st.c;st.give='all'}
+  else if(st.dir*st.x>-42&&st.dir*st.x<8&&(st.v>1||st.turn&&!st.brake)){give=st.c;st.give='all'}
   for(const c of cars){
     const me=KINDS[c.kind],up=c.v0>0,fwd=up?-1:1,w=c.z+w0;let gap=1e3,slow=null;
     for(const o of cars)if(o!==c&&(o.v0>0)===up){
@@ -407,7 +436,7 @@ function traffic(dt){
       if(!c.goes)break;corner=d;c.sig=.4;
       if(d<.8&&Math.abs(c.v)<9){
         turners.push({kind:c.kind,c:c.c,s:up?1:-1,l,a:0,v:Math.abs(c.v),into:true});
-        c.goes=false;c.sig=0;c.z=Math.min(-380,...cars.filter(o=>o!==c&&(o.v0>0)===up&&Math.min(Math.abs(o.tx-c.tx),Math.abs(o.x-c.tx))<2.5).map(o=>o.z-36));c.v=c.v0;corner=1e3;
+        c.goes=false;c.sig=0;c.z=Math.min(-380,...cars.filter(o=>o!==c&&(o.v0>0)===up&&Math.min(Math.abs(o.tx-c.tx),Math.abs(o.x-c.tx))<2.5).map(o=>o.z-36));c.z=clearOf(c.z,me.hl,up);c.v=c.v0;corner=1e3;
       }
       break;
     }
@@ -420,21 +449,23 @@ function traffic(dt){
     c.v+=clamp(v-c.v,-10*dt,4.5*dt);if(!up&&v>c.v)c.v=Math.min(v,c.v+10*dt);
     // Overtake a slower vehicle: indicate first, then move across.
     c.cool-=dt;
-    if(up&&slow&&!c.goes&&gap<16&&c.cool<0&&c.tx===c.x&&c.kind!=='bus'&&c.kind!=='rider'&&Math.abs(slow.v)<c.v0*.75){
+    if(up&&(slow&&gap<16&&Math.abs(slow.v)<c.v0*.75||c.asks)&&!c.goes&&c.cool<0&&c.tx===c.x&&c.kind!=='bus'&&c.kind!=='rider'){
+      c.asks=false;
       const tx=c.x<3?4.95:1.75,free=!cars.some(o=>o!==c&&o.v0>0&&(Math.abs(o.x-tx)<me.hw+KINDS[o.kind].hw+.1||Math.abs(o.tx-tx)<1)&&Math.abs(o.z-c.z)<me.hl+KINDS[o.kind].hl+9||o.kind==='rider'&&o.v0>0&&Math.abs(o.z-c.z)<me.hl+16)&&!(Math.abs(st.x-tx)<2.2&&Math.abs(c.z)<me.hl+12);
       if(free){c.tx=tx;c.sig=tx<c.x?.2:.4;c.sigT=0}else c.cool=1;
     }
     if(c.tx!==c.x){c.sigT+=dt;const n=c.sigT>.9?clamp(c.tx-c.x,-2*dt,2*dt)*clamp(Math.abs(c.v)/4,.15,1):0;c.x+=n;if(Math.abs(c.tx-c.x)<.02){c.x=c.tx;c.sig=0;c.cool=6}}
     const was=c.z;c.z+=(vz-c.v)*dt;
     const lane=cars.filter(o=>o!==c&&(o.v0>0)===up&&Math.abs(o.tx-c.tx)<2.3);
-    if(c.z>36){c.z=Math.min(-370,...lane.map(o=>o.z-36));c.x=c.tx;c.sig=0;c.served=-1;c.wait=0;c.pass=0}
+    if(c.z>36){c.z=Math.min(-370,...lane.map(o=>o.z-36));c.x=c.tx;c.sig=0;c.served=-1;c.wait=0;c.pass=0;c.z=clearOf(c.z,me.hl,up)}
     else if(c.z<-430&&c.v>vz&&!lane.some(o=>o.z>4)&&!(Math.abs(st.x-c.x)<2&&st.v<1))c.z=34;
     const dx=st.x-c.x,side=me.hw+wide;
-    if(Math.abs(dx)<side&&Math.abs(c.z)<me.hl+long){
+    if(Math.abs(dx)<side&&Math.abs(c.z)<me.hl+long&&touching(c.x,c.z,me.hw,me.hl)){
       knock((st.x+c.x)/2,clamp(c.z,-2,2),Math.abs(vz-c.v));c.pass=2;
       if(st.mode!=='road')st.v=Math.min(st.v,4);
       else{if(c.z<0)st.v=Math.min(st.v,Math.max(c.v*.8,3));st.x=clamp(st.x+(dx<0?-1:1)*(side+.07-Math.abs(dx)),-6,6);st.want=st.lat=st.x}
-    }else if(st.mode==='road'&&was<0&&c.z>=0&&Math.abs(dx)<side+.6&&st.v-c.v>8&&c.pass!==2){game.event('near');burst('bandpass',800,.3,.35)}
+    }else if(st.mode==='road'&&was<0&&c.z>=0&&Math.abs(dx)<side+.6&&st.v-c.v>8&&c.pass!==2){game.event('near');play('pass',(c.x-st.x)/2,1);if(st.v-c.v>14&&c.kind!=='rider')play('honk',c.kind,(c.x-st.x)/2,.6)}
+    else if(was<0&&c.z>=0&&Math.abs(dx)<8)play('pass',(c.x-st.x)/5,clamp((st.v-c.v)/45,.05,1)*(c.kind==='bus'||c.kind==='van'?1.3:1)*3/(3+Math.abs(dx)))
     if(Math.abs(c.z)>20)c.pass=0;
   }
   // Side streets get green while the avenue waits.
@@ -451,7 +482,7 @@ function traffic(dt){
       if(g<.4&&g>-1.5){const s=-c.d,far=cars.find(o=>(o.v0>0)===(s>0)&&o.kind!=='bus'&&o.kind!=='rider'&&!o.sig&&(o.z<-230||o.z>24)),clear=!cars.some(o=>o!==far&&(o.v0>0)===(s>0)&&Math.max(Math.abs(o.tx),Math.abs(o.x))>2.6&&Math.abs(o.z-z+s*8)<18)&&!turners.some(t=>t.s===s);
         if(far&&clear){turners.push({kind:c.kind,c:c.c,s,l:c.l,a:0,v:Math.min(c.v,8),into:false});crossing.splice(i,1);continue}c.joins=false}}
     c.v+=clamp(goal-c.v,-26*dt,8*dt);c.x+=c.d*c.v*dt;
-    if(Math.abs(z)<me.hw+long&&Math.abs(st.x-c.x)<me.hl+wide){knock((st.x+c.x)/2,clamp(z,-2,2),Math.abs(st.v-(st.mode==='side'&&st.dir===c.d?c.v:0)));st.v=Math.min(st.v,Math.max(c.v*.8,3));if(to>-2)c.v=0}
+    if(Math.abs(z)<me.hw+long&&Math.abs(st.x-c.x)<me.hl+wide&&touching(c.x,z,me.hl,me.hw)){knock((st.x+c.x)/2,clamp(z,-2,2),Math.abs(st.v-(st.mode==='side'&&st.dir===c.d?c.v:0)));st.v=Math.min(st.v,Math.max(c.v*.8,3));if(to>-2)c.v=0}
     if(c.x*c.d>190||z>34||z<-300)crossing.splice(i,1);
   }
 }
@@ -472,10 +503,14 @@ function corners(dt,wide){
       if(c)Object.assign(c,{kind:t.kind,c:t.c,x:t.s*4.95,tx:t.s*4.95,z,v:t.s*t.v,sig:0,sigT:0,cool:6,goes:false,asked:t.l,pass:0})}
   }
 }
-const people=Array.from({length:6},()=>({x:0,z:-900,dodge:0}));
+const people=Array.from({length:12},()=>({x:0,z:-900,dodge:0}));
 function pedestrians(dt){
-  let l=null,bz=1e9;for(const k of LIGHTS){const z=wrap(k+st.s);if(z>-190&&z<14&&Math.abs(z)<bz){bz=Math.abs(z);l=k}}
-  people.forEach((p,i)=>{
+  // Each group serves every other light, so the next crossing is populated long before the car gets near.
+  // Away from the avenue one group stays at this crossing, and then waits at the one ahead.
+  const at=[null,null],far=st.mode==='side'&&st.dir*st.x>0?st.dir*D:0;
+  if(st.mode==='road')LIGHTS.forEach((k,j)=>{const z=wrap(k+st.s);if(z>-430&&z<14&&(at[j%2]===null||z>wrap(at[j%2]+st.s)))at[j%2]=k});else at[LIGHTS.indexOf(st.c)%2]=st.c;
+  people.forEach((p,j)=>{
+    const l=at[j<6?0:1],i=j%6;
     if(l===null){p.z=-900;p.go=0;return}
     const t=phase(l,st.time),n=Math.round((st.time+lag(l)-t)/25),q=clamp((t-17.4-(i%3)*.35)/6.3,0,1),d=(i+n)%2?1:-1;
     const x=-d*9.5+d*19*q,z=wrap(l+st.s)+(i-2.5)*.62;
@@ -484,7 +519,7 @@ function pedestrians(dt){
     const near=p.go&&st.mode!=='side'&&Math.abs(z)<5+st.v*.25&&z<3&&Math.abs(x-st.x)<2.3;
     if(near&&!p.dodge&&st.v>3&&st.calmHit<=0){st.calmHit=4;game.event('walk')}
     p.dodge=near?(x<st.x?-1:1)*(2.6-Math.abs(x-st.x)):lerp(p.dodge,0,ease(3,dt));if(Math.abs(p.dodge)<.02)p.dodge=0;
-    p.x=x+p.dodge;p.z=z;
+    p.x=x+p.dodge+far;p.z=z;
   });
 }
 // Change of street: 'link' moves on to the next crossing, 'flip' turns the picture by half a circle
@@ -506,7 +541,7 @@ function jump(){
   if(st.th>2){st.th-=2*Math.PI;st.cam-=2*Math.PI}
   st.c=to;st.s=mod(-(to-SIDE+st.dir*st.lat),L);st.jump='';game.jump();
 }
-const SMALL=8,BIG=12;
+const BIG=12,small=()=>st.own==='bus'?10:8; // radius of left and right turns
 function bendIn(t,R,over){ // start an arc of a quarter circle, t = 1 right, -1 left
   const w=mod(-st.s,L),a={t,R,u:over/R,th:st.th,cx:st.x+Math.cos(st.th)*t*R,cw:w-Math.sin(st.th)*t*R,lat:st.lat,out:st.mode==='road'};
   if(a.out){st.c=st.next;st.dir=t;a.to=t*(w-R-(st.c-SIDE));Object.assign(U.uTurn.value,{x:1,y:0,z:st.c-SIDE})}else a.to=st.x+st.dir*R;
@@ -515,13 +550,13 @@ function bendIn(t,R,over){ // start an arc of a quarter circle, t = 1 right, -1 
 function drive(dt){ // moves the car along its street and returns the change of w
   let ds=st.v*dt;const w=-st.s;
   if(st.mode==='road'){
-    if(st.turn){const c=st.next,R=st.turn>0?SMALL:BIG,d=mod(w-(c-SIDE+(st.turn>0?10.4:9.6))+L/2,L)-L/2;if(d<=ds&&d>-3){st.s=mod(st.s+Math.max(d,0),L);bendIn(st.turn,R,ds-Math.max(d,0))}}
+    if(st.turn){const c=st.next,R=st.turn>0?small():BIG,d=mod(w-(c-SIDE+(st.turn>0?R+2.4:9.6))+L/2,L)-L/2;if(d<=ds&&d>-3){st.s=mod(st.s+Math.max(d,0),L);bendIn(st.turn,R,ds-Math.max(d,0))}}
     if(st.mode==='road'){st.x=st.lat;st.s=mod(st.s+ds,L);if(U.uTurn.value.z&&wrap(st.c-SIDE+st.s)>60)U.uTurn.value.z=0}
   }else if(st.mode==='side'){
     const was=st.dir*st.x;
     if(st.turn){
       if(st.turn===st.dir){if(was<-24)st.jump='flip';else st.turn=0}
-      else{const R=st.turn>0?SMALL:BIG,x=(st.turn>0?4.95:1.75)-st.dir*R,d=(x-st.x)*st.dir;if(d<=ds&&d>-3){st.x=x;bendIn(st.turn,R,ds-d)}}
+      else{const R=st.turn>0?small():BIG,x=(st.turn>0?4.95:1.75)-st.dir*R,d=(x-st.x)*st.dir;if(d<=ds&&d>-3){st.x=x;bendIn(st.turn,R,ds-d)}}
     }
     if(st.mode==='side'){
       st.x+=st.dir*ds;st.s=mod(-(st.c-SIDE+st.dir*st.lat),L);const now=st.dir*st.x;
@@ -544,11 +579,16 @@ function step(dt){
   // Wet cobbles: hard braking, turbo and puddles loosen the steering.
   const pud=puddle(st.x-.8,-st.s)||puddle(st.x+.8,-st.s),loose=dry?0:clamp((st.brake&&st.v>14?.9:0)+(st.turbo&&st.v>24?.35:0)+(pud&&st.v>12?.55:0),0,1)*(.45+.55*st.rain);
   st.slip=lerp(st.slip,loose,ease(loose>st.slip?7:2.2,dt));
-  if(pud&&!st.wet&&st.v>9){st.splash=clamp(st.v/30,.35,1);burst('highpass',1500,.45,.5*st.splash)}st.wet=pud;st.splash*=Math.exp(-2.6*dt);
+  if(pud&&!st.wet&&st.v>9){st.splash=clamp(st.v/30,.35,1);play('splash',st.splash)}st.wet=pud;st.splash*=Math.exp(-2.6*dt);
   const room=reach();if(st.mode==='side'&&st.dir*st.x>-6)st.turn=0;
-  let cap=1e3;if(st.mode==='turn')cap=st.arc.R===SMALL?8:9.5;else if(st.turn)cap=Math.sqrt((st.turn>0?64:90)+2*11*Math.max(room-3,0));
+  let cap=1e3;if(st.mode==='turn')cap=st.arc.R<BIG?8:9.5;else if(st.turn)cap=Math.sqrt((st.turn>0?64:90)+2*11*Math.max(room-3,0));
   // Wait for an oncoming vehicle that is already at the crossing.
   if(st.mode==='road'&&st.turn<0&&room<30&&cars.some(c=>{const d=wrap(st.next-SIDE-c.z+st.s),h=KINDS[c.kind].hl;return c.v0<0&&c.v<-1&&d>-8-h&&d<18+h}))cap=Math.sqrt(22*Math.max(room-2.5,0));
+  // Coming out of a side street, let through whatever can no longer stop.
+  if(st.mode==='side'&&st.turn&&st.turn!==st.dir){
+    const hold=-st.dir*st.x-st.hl-9.8,zc=wrap(st.c-SIDE+st.s);
+    if(hold>-1.5&&hold<30&&cars.some(c=>{const up=c.v0>0;if(!up&&st.turn>0)return false;const h=KINDS[c.kind].hl,d=up?c.z-zc:zc-c.z,v=Math.abs(c.v);return v>1.5&&d>-(9+st.hl+h)&&d<8+h+st.hl+v*1.5}))cap=Math.min(cap,Math.sqrt(22*Math.max(hold,0)));
+  }
   st.v+=clamp(Math.min(goal,cap)-st.v,-(st.brake?17-4*st.slip:st.v>cap?20:6)*dt,(st.turbo?my.acc:my.acc*.58)*dt);
   const grip=Math.min(st.v/7,1);
   if(st.mode!=='turn')push(((st.right?1:0)-(st.left?1:0))*6.5*dt);
@@ -563,7 +603,7 @@ function step(dt){
   st.shake*=Math.exp(-4*dt);
   st.rain=lerp(st.rain,SKIES[cfg.sky].rain,ease(1.4,dt));
   st.flash*=Math.exp(-5*dt);
-  if(cfg.sky==='temporale'&&(st.bolt-=dt)<0){st.bolt=5+Math.random()*8;st.flash=calm?.15:1;setTimeout(()=>burst('lowpass',240,2.6,1.6),500+Math.random()*1400)}
+  if(cfg.sky==='temporale'&&(st.bolt-=dt)<0){st.bolt=5+Math.random()*8;st.flash=calm?.15:1;setTimeout(()=>play('thunder'),500+Math.random()*1400)}
 }
 const look=new T.Vector3(1.75,1,-14),eye=new T.Vector3(1.75,2.2,9);let fov=60;
 const now3={a:null,b:null,amb:null,sun:null,fog:1};
@@ -594,7 +634,7 @@ function pose(dt){
   if(st.mode==='side'&&st.dir*st.x>0)for(const c of cars)if(Math.abs(c.z)<22)put({...c,x:c.x+st.dir*D},c.z,c.v0>0,(c.brake>0?2:1)+c.sig);
   for(const c of parked)put(c,mod(c.z+st.s+L-36,L)-(L-36),c.back,0);
   for(const f of fleets){f.m.count=f.n;f.m.instanceMatrix.needsUpdate=f.a.needsUpdate=true}
-  for(const g of walkers){const a=g.attributes;people.forEach((p,i)=>{a.aPos.setXYZ(i,p.x,p.z<-800?-9:0,mod(p.z-st.s,L));a.aSize.setXYZ(i,1,1,p.d||1);a.aWalk.setX(i,p.go?1.5:0)});a.aPos.needsUpdate=a.aSize.needsUpdate=a.aWalk.needsUpdate=true}
+  for(const g of walkers){const a=g.attributes;people.forEach((p,i)=>{a.aPos.setXYZ(i,p.x,p.z<-800?-90:0,mod(p.z-st.s,L));a.aSize.setXYZ(i,1,1,p.d||1);a.aWalk.setX(i,p.go?1.5:0)});a.aPos.needsUpdate=a.aSize.needsUpdate=a.aWalk.needsUpdate=true}
   const j=calm?0:1,sx=Math.sin(st.time*31)*st.shake*.12*j,sy=Math.sin(st.time*47)*st.shake*.09*j,br=Math.sin(st.time*.9)*.03*j;
   const me=GARAGE[st.own],e=[[st.lat*.84,(tall?2.15:1.75)+br+me.up,(tall?8.4:6.3)+V*.9+me.back],[st.lat*.9+(tall?.9:2.1),.66,(tall?7.4:5.2)+me.back],[st.lat,1.30+me.up*.6,-.80],[st.own==='rider'?st.lat:st.lat-.36,1.10+me.eye,.24]][st.view];
   const t=[[st.lat*.9,(tall?1.15:.95)+me.up*.5,-12],[st.lat*.95-.3,.95,-9],[st.lat-Math.sin(st.yaw)*8,.9,-14],[st.lat-(st.own==='rider'?0:.30)-Math.sin(st.yaw)*8,(tall?.45:.35)+me.eye,-14]][st.view];
@@ -617,7 +657,7 @@ function pose(dt){
     text('js',(Math.abs(game.dist)<30?'Fermati nel cerchio, a destra':d+' m')+' · '+Math.ceil(game.time)+' s · '+game.money+' €');
     $('jb').style.width=(q*100).toFixed(1)+'%';$('jb').classList.toggle('low',q<.25);
   }
-  if(snd?.on){const n=snd.A.currentTime,gear=st.v%13/13,hz=52+gear*58+V*46,g=(p,v,t)=>p.setTargetAtTime(v,n,t),still=paused()?0:1;for(const[o,q]of snd.osc)g(o.frequency,hz*q,.06);g(snd.lp.frequency,220+V*700+(st.turbo?350:0),.1);g(snd.rain.gain,st.rain*(dry?.01:.09),.2);g(snd.tyre.gain,V*.22*still,.1);g(snd.skid.gain,st.slip*V*.18*still,.08);g(snd.send.gain,dry?.8:0,.1)}
+  hear(dt,V,dry);
 }
 // The two turn buttons show where each street leads. In a taxi shift the quicker way is marked.
 function turns(){
@@ -637,7 +677,7 @@ function cabUpdate(V){
   if(st.view!==3)return;
   cab.root.position.copy(player.position);cab.root.position.y=GARAGE[st.own].eye;cab.root.visible=st.own!=='rider';cab.root.rotation.y=st.th+st.yaw;
   const arc=st.mode==='turn'?-st.arc.t*Math.min(st.v/8,1):0;st.wheel=lerp(st.wheel||0,clamp(st.yaw*7+arc*1.9,-2.2,2.2),.25);cab.wheel(st.wheel);
-  const gear=st.v%13/13;cab.dash.set(clamp(st.v*3.6/200,0,1),.12+.62*(st.v<1?0:.35+.65*gear)*(st.turbo?1.15:1),st.turn||(st.mode==='turn'?st.arc.t:0),st.brake?1:0);
+  st.needle=lerp(st.needle||0,st.revs||0,.3);cab.dash.set(clamp(st.v*3.6/200,0,1),.10+.76*st.needle,st.turn||(st.mode==='turn'?st.arc.t:0),st.brake?1:0);
   if(st.time-navT>.4||st.time<navT){navT=st.time;const t=st.turn||(st.mode==='turn'?st.arc.t:0);
     cab.screen(t<0?'↰':t>0?'↱':'↑',game.on?game.place[0]:'Roma',game.on?Math.max(Math.round(game.dist/10)*10,0)+' m · '+Math.ceil(game.time)+' s':'Guida libera')}
 }
@@ -670,5 +710,5 @@ function frame(now){
   // Drop the resolution in steps if the phone cannot hold about 40 frames a second.
   if(now-from>1500&&raw<.4){slow+=raw;if(++count===45){if(slow/count>.025&&scale>.8&&cfg.quality==='auto'&&!window.fixedScale){scale=Math.max(scale*.84,.75);resize();from=now-900}slow=count=0}}
 }
-window.scene3d={ask,near:reach,keep,jump,turners,uDent,knock,set:(k,v)=>{cfg[k]=v;apply(k)},earn:v=>{total=v;garage()},game,cfg,crossing,people,camera,scene,player,st,cars,step,pose,render:()=>draw(.016),info:()=>({scale,mode,black:black(),fleet:fleets.map(f=>[f.n,f.m.geometry.index.count/3|0].join('x')).join(' '),calls:renderer.info.render.calls,tris:renderer.info.render.triangles})};
+window.scene3d={horn,hear,get snd(){return snd},set snd(v){snd=v},ask,near:reach,keep,jump,turners,uDent,knock,set:(k,v)=>{cfg[k]=v;apply(k)},earn:v=>{total=v;garage()},game,cfg,crossing,people,camera,scene,player,st,cars,step,pose,render:()=>draw(.016),info:()=>({scale,mode,black:black(),fleet:fleets.map(f=>[f.n,f.m.geometry.index.count/3|0].join('x')).join(' '),calls:renderer.info.render.calls,tris:renderer.info.render.triangles})};
 if(!window.manual)requestAnimationFrame(t=>{last=t;frame(t)});
