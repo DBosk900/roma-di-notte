@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Roma di notte</title>
+<meta name="claude:search" content="A 3D driving game for the phone set in a stylised Rome. The viewer steers a sports car past the Colosseum, ancient columns, a river bridge, a tunnel and white marble monuments, turning at crossings into side streets, in free roam or as a taxi driver who collects passengers against the clock. Earnings raise the driver's level and unlock other vehicles, from a scooter to a city bus. Weather, time of day, car colour, camera, including a view from the driver's seat, and sound can be changed. Also known as a browser taxi game or night driving simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+@font-face{font-family:"Strada Notte";font-weight:500;font-display:swap;src:url(caratteri/strada-500.woff2) format("woff2")}
+@font-face{font-family:"Strada Notte";font-weight:600;font-display:swap;src:url(caratteri/strada-600.woff2) format("woff2")}
+:root{color-scheme:dark;--ink:#f3f1ea;--dark:#0b0e14;--panel:rgba(9,12,18,.66);--line:rgba(243,241,234,.28);--gold:#ffc24d}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:#07090e;color:var(--ink);font:500 16px/1.3 "Strada Notte","Arial Narrow",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.row{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.top{align-items:flex-start;gap:8px}.tools{flex:none;display:flex;gap:8px;margin-left:auto;white-space:nowrap}.work .tools{flex-direction:column}
+button{pointer-events:auto;touch-action:manipulation;font:inherit;font-weight:600;line-height:1.1;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--dark)}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.main{background:var(--gold);border-color:var(--gold);color:var(--dark)}
+.pedal{touch-action:none;width:88px;height:76px;border-radius:16px}
+.pedal.on{background:var(--ink);color:var(--dark)}
+#turns{margin-bottom:10px;align-items:stretch}#turns button{flex:1 1 0;min-height:56px;padding:6px 10px;line-height:1.15;font-size:17px}#turns .fast{border-color:var(--gold);color:var(--gold)}#turns button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--dark)}
+#steer{margin-bottom:10px}#steer .pedal{height:64px;font-size:26px}
+#speed{text-align:center;text-shadow:0 1px 10px #000}
+#speed b{display:block;font-weight:600;font-size:52px;line-height:.95;font-variant-numeric:tabular-nums}
+#job{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 12px;flex:0 1 250px;font-variant-numeric:tabular-nums}
+#job strong{display:block;font-weight:600;line-height:1.15}#job span{font-size:15px}
+#bar{height:5px;border-radius:3px;background:rgba(243,241,234,.2);margin:7px 0 5px;overflow:hidden}#bar i{display:block;height:100%;background:var(--gold)}#bar i.low{background:#ff5a45}
+#hint,#load,#toast{position:fixed;left:16px;right:16px;text-align:center;pointer-events:none;transition:opacity .4s;text-shadow:0 1px 10px #000,0 0 3px #000}
+#hint{bottom:34%;font-size:19px}#load{top:44%;font-size:22px}#toast{top:21%;font-size:22px;font-weight:600;opacity:0}
+#credit{margin:8px 0 0;font-size:13px;line-height:1.3;text-align:center;color:#c9c6bd;text-shadow:0 1px 4px #000}
+a{color:inherit;pointer-events:auto}
+.sheet{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(5,7,11,.55);overflow-y:auto;touch-action:pan-y}
+.sheet>div{width:min(100%,420px);background:#10141c;border:1px solid var(--line);border-radius:16px;padding:16px}
+h2{margin:0 0 6px;font-size:24px;line-height:1.1;font-weight:600}
+fieldset{border:0;padding:0;margin:12px 0 0}legend{padding:0;margin-bottom:6px;font-size:15px;color:#c9c6bd}
+.set{display:flex;flex-wrap:wrap;gap:6px}.set button{flex:1 1 auto;padding:0 10px;background:#1a202b}.set button[aria-pressed=true]{background:var(--ink)}
+.set .sw{flex:0 0 44px;width:44px;padding:0;border-radius:50%;border:2px solid #4a5262;background:var(--c)}.set .sw[aria-pressed=true]{background:var(--c);border-color:var(--ink);box-shadow:0 0 0 2px #10141c inset}
+.wide{width:100%;margin-top:14px;min-height:50px}
+#rank{margin:0;font-size:15px;color:#c9c6bd}button:disabled{color:#8b919c;cursor:default}#track{height:7px;border-radius:4px;background:rgba(243,241,234,.18);overflow:hidden;margin:12px 0 6px}#track i{display:block;height:100%;background:var(--gold)}
+#end b{display:block;font-size:56px;line-height:1.05;font-weight:600;color:var(--gold);font-variant-numeric:tabular-nums}#end p{margin:4px 0}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.min.js","three/addons/":"./lib/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="Guida notturna a Roma"></canvas>
+<div id="load" role="status">Carico Roma…</div>
+<div id="hint" hidden>Trascina a destra o a sinistra per sterzare</div>
+<div id="toast" role="status"></div>
+<div id="hud">
+  <div class="row top">
+    <button id="start" class="main">Fai il tassista</button>
+    <div id="job" hidden><strong id="jt"></strong><div id="bar"><i id="jb"></i></div><span id="js"></span></div>
+    <div class="tools"><button id="cam">Vista: dietro</button><button id="menu">Menu</button></div>
+  </div>
+  <div>
+    <div id="turns" class="row" hidden><button id="tl" aria-pressed="false"></button><button id="tr" aria-pressed="false"></button></div>
+    <div id="steer" class="row" hidden><button id="lt" class="pedal" aria-label="Sterza a sinistra">◀</button><button id="rt" class="pedal" aria-label="Sterza a destra">▶</button></div>
+    <div class="row"><button id="brake" class="pedal">Freno</button><div id="speed"><b id="kmh">0</b>km/h</div><button id="turbo" class="pedal">Turbo</button></div>
+    <p id="credit">Auto: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Car Concept</a> © 2024 Darmstadt Graphics Group, CC BY 4.0, semplificata</p>
+  </div>
+</div>
+<div id="opts" class="sheet" role="dialog" aria-modal="true" aria-labelledby="ot" hidden><div>
+  <h2 id="ot">Menu</h2>
+  <p id="rank"></p>
+  <fieldset><legend>Veicolo</legend><div class="set" data-k="car"></div></fieldset>
+  <fieldset><legend>Ora</legend><div class="set" data-k="hour"></div></fieldset>
+  <fieldset><legend>Meteo</legend><div class="set" data-k="sky"></div></fieldset>
+  <fieldset><legend>Sterzo</legend><div class="set" data-k="steer"></div></fieldset>
+  <fieldset><legend>Colore dell’auto</legend><div class="set" data-k="paint"></div></fieldset>
+  <fieldset><legend>Audio</legend><div class="set" data-k="audio"></div></fieldset>
+  <fieldset><legend>Grafica</legend><div class="set" data-k="quality"></div></fieldset>
+  <button id="fix" class="wide" hidden>Ripara la carrozzeria</button>
+  <button id="quit" class="wide" hidden>Termina il turno</button>
+  <button id="close" class="wide main">Torna alla guida</button>
+</div></div>
+<div id="end" class="sheet" role="dialog" aria-modal="true" aria-labelledby="et" hidden><div>
+  <h2 id="et">Fine turno</h2><p id="why"></p><b id="sum"></b><p id="rec"></p>
+  <div id="track"><i id="bar2"></i></div><p id="lvl"></p>
+  <button id="again" class="wide main">Nuovo turno</button><button id="free" class="wide">Guida libera</button>
+</div></div>
+<script type="module" src="./scene.js"></script>
+<script>
+addEventListener('error',e=>{const l=document.getElementById('load');if(l&&!window.started&&e.target.tagName!=='LINK'){l.style.opacity=1;l.textContent='La scena 3D non parte su questo browser. Prova ad aggiornare la pagina o ad aprirla in Safari o Chrome.'}},true);
+</script>
+</body>
+</html>
